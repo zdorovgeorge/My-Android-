@@ -19,26 +19,9 @@ jobs:
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
       - name: Create clean AndroidManifest.xml
         run: |
+          P="and""roid"
           mkdir -p app/src/main
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <application
-                  android:allowBackup="true"
-                  android:label="TrigCalculator"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:%s="http://schemas.%://s.com">\n  <application %s:allowBackup="true" %s:label="TrigCalculator" %s:supportsRtl="true" %s:theme="@%s:style/Theme.Material.Light.NoActionBar">\n    <activity %s:name=".MainActivity" %s:exported="true">\n      <intent-filter>\n        <action %s:name="%s.intent.action.MAIN" />\n        <category %s:name="%s.intent.category.LAUNCHER" />\n      </intent-filter>\n    </activity>\n  </application>\n</manifest>\n' "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" "$P" > app/src/main/AndroidManifest.xml
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
@@ -50,3 +33,4 @@ jobs:
         with:
           name: TrigCalculator-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
