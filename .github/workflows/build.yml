@@ -17,19 +17,179 @@ jobs:
           distribution: 'temurin'
       - name: Accept Android SDK Licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-      - name: Create clean AndroidManifest.xml
+      - name: Prepare clean sources
         run: |
-          mkdir -p app/src/main
+          rm -rf app/src/main
+          mkdir -p app/src/main/java/com/example/trigcalculator
           echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8YXBwbGljYXRpb24KICAgICAgICBhbmRyb2lkOmFsbG93QmFja3VwPSJ0cnVlIgogICAgICAgIGFuZHJvaWQ6bGFiZWw9IlRyaWdDYWxjdWxhdG9yIgogICAgICAgIGFuZHJvaWQ6c3VwcG9ydHNSdGw9InRydWUiCiAgICAgICAgYW5kcm9pZDp0aGVtZT0iQGFuZHJvaWQ6c3R5bGUvVGhlbWUuTWF0ZXJpYWwuTGlnaHQuTm9BY3Rpb25CYXIiPgogICAgICAgIDxhY3Rpdml0eQogICAgICAgICAgICBhbmRyb2lkOm5hbWU9Ii5NYWluQWN0aXZpdHkiCiAgICAgICAgICAgIGFuZHJvaWQ6ZXhwb3J0ZWQ9InRydWUiPgogICAgICAgICAgICA8aW50ZW50LWZpbHRlcj4KICAgICAgICAgICAgICAgIDxhY3Rpb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLmludGVudC5hY3Rpb24uTUFJTiIgLz4KICAgICAgICAgICAgICAgIDxjYXRlZ29yeSBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmNhdGVnb3J5LkxBVU5DSEVSIiAvPgogICAgICAgICAgICA8L2ludGVudC1maWx0ZXI+CiAgICAgICAgPC9hY3Rpdml0eT4KICAgIDwvYXBwbGljYXRpb24+CjwvbWFuaWZlc3Q+Cg==" | base64 -d > app/src/main/AndroidManifest.xml
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.7'
-      - name: Build Debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TrigCalculator-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          cat << 'EOF' > app/src/main/java/com/example/trigcalculator/MainActivity.kt
+          package com.example.trigcalculator
+
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.text.KeyboardOptions
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.graphics.nativeCanvas
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.input.KeyboardType
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import java.util.Locale
+          import kotlin.math.*
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContent {
+                      MaterialTheme(colorScheme = lightColorScheme()) {
+                          Surface(
+                              modifier = Modifier.fillMaxSize(),
+                              color = Color(0xFFF4F6F9)
+                          ) {
+                              TrigCalculatorScreen()
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun TrigCalculatorScreen() {
+              var inputA by remember { mutableStateOf("") }
+              var inputB by remember { mutableStateOf("") }
+              var inputC by remember { mutableStateOf("") }
+              var inputAlpha by remember { mutableStateOf("") }
+              var inputBeta by remember { mutableStateOf("") }
+
+              var errorText by remember { mutableStateOf<String?>(null) }
+              var trigDetails by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+
+              fun fmt(v: Double): String = String.format(Locale.US, "%.4f", v).trimEnd('0').trimEnd('.')
+
+              fun calculate() {
+                  errorText = null
+                  val a = inputA.replace(',', '.').toDoubleOrNull()
+                  val b = inputB.replace(',', '.').toDoubleOrNull()
+                  val c = inputC.replace(',', '.').toDoubleOrNull()
+                  val alphaDeg = inputAlpha.replace(',', '.').toDoubleOrNull()
+                  val betaDeg = inputBeta.replace(',', '.').toDoubleOrNull()
+
+                  val inputs = listOfNotNull(a, b, c, alphaDeg, betaDeg)
+                  if (inputs.size != 2) {
+                      errorText = "Введите ровно 2 известных значения (остальные поля очистите)"
+                      return
+                  }
+                  if (inputs.any { it <= 0 }) {
+                      errorText = "Все значения должны быть больше нуля"
+                      return
+                  }
+                  if ((alphaDeg != null && alphaDeg >= 90) || (betaDeg != null && betaDeg >= 90)) {
+                      errorText = "Острый угол должен быть меньше 90°"
+                      return
+                  }
+                  if (alphaDeg != null && betaDeg != null) {
+                      errorText = "По двум углам нельзя найти длины сторон. Укажите хотя бы одну сторону"
+                      return
+                  }
+
+                  var resA = 0.0
+                  var resB = 0.0
+                  var resC = 0.0
+                  var resAlpha = 0.0
+                  var resBeta = 0.0
+
+                  try {
+                      when {
+                          a != null && b != null -> {
+                              resA = a; resB = b; resC = hypot(a, b)
+                              resAlpha = Math.toDegrees(atan2(a, b)); resBeta = 90.0 - resAlpha
+                          }
+                          a != null && c != null -> {
+                              if (a >= c) { errorText = "Катет (a) должен быть меньше гипотенузы (c)"; return }
+                              resA = a; resC = c; resB = sqrt(c * c - a * a)
+                              resAlpha = Math.toDegrees(asin(a / c)); resBeta = 90.0 - resAlpha
+                          }
+                          b != null && c != null -> {
+                              if (b >= c) { errorText = "Катет (b) должен быть меньше гипотенузы (c)"; return }
+                              resB = b; resC = c; resA = sqrt(c * c - b * b)
+                              resBeta = Math.toDegrees(asin(b / c)); resAlpha = 90.0 - resBeta
+                          }
+                          a != null && alphaDeg != null -> {
+                              val rad = Math.toRadians(alphaDeg)
+                              resA = a; resAlpha = alphaDeg; resBeta = 90.0 - alphaDeg
+                              resC = a / sin(rad); resB = a / tan(rad)
+                          }
+                          a != null && betaDeg != null -> {
+                              val rad = Math.toRadians(betaDeg)
+                              resA = a; resBeta = betaDeg; resAlpha = 90.0 - betaDeg
+                              resC = a / cos(rad); resB = a * tan(rad)
+                          }
+                          b != null && alphaDeg != null -> {
+                              val rad = Math.toRadians(alphaDeg)
+                              resB = b; resAlpha = alphaDeg; resBeta = 90.0 - alphaDeg
+                              resC = b / cos(rad); resA = b * tan(rad)
+                          }
+                          b != null && betaDeg != null -> {
+                              val rad = Math.toRadians(betaDeg)
+                              resB = b; resBeta = betaDeg; resAlpha = 90.0 - betaDeg
+                              resC = b / sin(rad); resA = b / tan(rad)
+                          }
+                          c != null && alphaDeg != null -> {
+                              val rad = Math.toRadians(alphaDeg)
+                              resC = c; resAlpha = alphaDeg; resBeta = 90.0 - alphaDeg
+                              resA = c * sin(rad); resB = c * cos(rad)
+                          }
+                          c != null && betaDeg != null -> {
+                              val rad = Math.toRadians(betaDeg)
+                              resC = c; resBeta = betaDeg; resAlpha = 90.0 - betaDeg
+                              resB = c * sin(rad); resA = c * cos(rad)
+                          }
+                      }
+
+                      inputA = fmt(resA)
+                      inputB = fmt(resB)
+                      inputC = fmt(resC)
+                      inputAlpha = fmt(resAlpha)
+                      inputBeta = fmt(resBeta)
+
+                      val radA = Math.toRadians(resAlpha)
+                      val radB = Math.toRadians(resBeta)
+                      val area = 0.5 * resA * resB
+                      val perimeter = resA + resB + resC
+
+                      trigDetails = listOf(
+                          "Площадь (S)" to fmt(area),
+                          "Периметр (P)" to fmt(perimeter),
+                          "sin(α)" to fmt(sin(radA)),
+                          "cos(α)" to fmt(cos(radA)),
+                          "tg(α)" to fmt(tan(radA)),
+                          "ctg(α)" to fmt(1.0 / tan(radA)),
+                          "sin(β)" to fmt(sin(radB)),
+                          "cos(β)" to fmt(cos(radB)),
+                          "tg(β)" to fmt(tan(radB)),
+                          "ctg(β)" to fmt(1.0 / tan(radB))
+                      )
+                  } catch (e: Exception) {
+                      errorText = "Ошибка вычисления. Проверьте введенные данные."
+                  }
+              }
+
+              Column(
+                  modifier = Modifier
+                      .fillMaxSize()
+
 
